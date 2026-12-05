@@ -1,0 +1,80 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<title>Booster Pro</title>
+<style>
+/* single dark look requested: black + blue; one column, bottom nav */
+:root{color-scheme:dark;--bg:#05070d;--card:#0c1730;--line:#1c2d55;--blue:#2f8cff;--sky:#7cc4ff;--fg:#f4f8ff;--mute:#93a5c8}
+body{background:var(--bg);color:var(--fg);font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;font-size:15px;line-height:1.6}
+.wrap{max-width:520px;margin:auto;padding-block:16px 96px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{display:flex;justify-content:space-between;align-items:center}h1{font-size:22px;margin:0;color:var(--sky)}h2{font-size:16px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px;min-width:0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.grid .card{margin:0}
+.num{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}.mute{color:var(--mute);font-size:13px}
+button{font:inherit;background:var(--blue);color:var(--bg);font-weight:700;border:0;border-radius:10px;padding:8px 14px;cursor:pointer}
+button.alt{background:transparent;color:var(--sky);border:1px solid var(--line)}
+textarea,input,select{font:inherit;width:100%;box-sizing:border-box;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:8px;margin-block:4px 8px}
+:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}ul{padding-inline-start:20px;margin:6px 0}
+nav{position:fixed;inset:auto 0 0;display:flex;justify-content:center;background:var(--card);border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}
+nav button{background:none;color:var(--mute);flex:1;max-width:110px;padding:6px 2px;font-size:13px}nav button[aria-current=page]{color:var(--sky);background:var(--bg)}
+svg{width:100%;height:90px}
+.out{white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+</head><body>
+<div class="wrap" id="app"></div>
+<nav id="nav"></nav>
+<script>
+const copyText=x=>window.Android?(Android.copy(x),Promise.resolve()):navigator.clipboard.writeText(x);
+const KEY='boosterPro';
+let S={lang:'ar',log:[],fav:[]},tab='home',topic='',cat='food',msg='';
+try{S=Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){msg=t('تعذر الحفظ في هذا المتصفح','Could not save in this browser')}};
+const t=(a,e)=>S.lang==='ar'?a:e;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const demo=[['2026-11-29',1180,5400,21000],['2026-11-30',1195,5520,22100],['2026-12-01',1204,5600,22900],['2026-12-02',1230,5810,24800],['2026-12-03',1238,5900,25500],['2026-12-04',1251,6020,26700]].map(a=>({d:a[0],f:a[1],l:a[2],v:a[3]}));
+const data=()=>S.log.length?S.log:demo;
+const today=()=>{const n=new Date();return new Date(n-n.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+// change since the latest entry at least `days` older than the newest one
+function growth(log,days){if(!log.length)return null;const last=log[log.length-1],cut=Date.parse(last.d)-days*864e5;const base=log.filter(x=>Date.parse(x.d)<=cut).pop();return base?last.f-base.f:null}
+const sign=n=>n===null?'—':(n>0?'+':'')+n;
+const tags={food:{n:['طبخ','Food'],ar:'#طبخ #وصفات #اكلات_سهلة #مطبخ #وصفة_اليوم',en:'#food #recipe #easyrecipes #cooking #homemade'},
+tech:{n:['تقنية','Tech'],ar:'#تقنية #تطبيقات #جوال #معلومات_تقنية #شروحات',en:'#tech #apps #techtips #android #howto'},
+sport:{n:['رياضة','Sport'],ar:'#رياضة #لياقة #تمارين #تحدي #صحة',en:'#sport #fitness #workout #challenge #health'},
+edu:{n:['تعليم','Education'],ar:'#تعلم #معلومة #تطوير_الذات #دراسة #هل_تعلم',en:'#learnontiktok #education #studytips #facts #selfgrowth'},
+fun:{n:['ترفيه','Comedy'],ar:'#ضحك #كوميديا #مواقف #ترفيه #يوميات',en:'#funny #comedy #relatable #entertainment #dailylife'}};
+const ideas=[['3 أخطاء شائعة في {x}','3 common mistakes in {x}'],['جربت {x} لمدة أسبوع، وهذه النتيجة','I tried {x} for a week. Here is what happened'],['{x} للمبتدئين في 30 ثانية','{x} for beginners in 30 seconds'],['قبل وبعد: {x}','Before and after: {x}'],['أكثر سؤال يصلني عن {x}','The question I get most about {x}']];
+function home(){const L=data(),c=L[L.length-1];const max=Math.max(...L.map(x=>x.f)),min=Math.min(...L.map(x=>x.f));
+const pts=L.map((x,i)=>`${L.length>1?i*300/(L.length-1)+5:155},${80-(x.f-min)/((max-min)||1)*70}`).join(' ');
+return (S.log.length?'':`<div class="card mute">${t('هذه أرقام تجريبية وليست حسابك. أضف أرقامك من الأسفل لتحل محلها.','These are sample numbers, not your account. Add yours below to replace them.')}</div>`)+
+`<div class="grid">${[[t('المتابعون','Followers'),c.f],[t('الإعجابات','Likes'),c.l],[t('المشاهدات','Views'),c.v],[t('نمو يومي','Daily growth'),sign(growth(L,1))],[t('نمو أسبوعي','Weekly growth'),sign(growth(L,7))],[t('نمو شهري','Monthly growth'),sign(growth(L,30))]].map(a=>`<div class="card"><div class="mute">${a[0]}</div><div class="num" dir="ltr">${a[1]}</div></div>`).join('')}</div>
+<div class="card"><h2>${t('تطور المتابعين','Follower history')}</h2><svg viewBox="0 0 310 90" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="var(--blue)" stroke-width="2"/></svg><div class="mute" dir="ltr">${L[0].d} → ${c.d} · ${min}–${max}</div></div>
+<form class="card" id="add"><h2>${t('سجل أرقام اليوم','Log today’s numbers')}</h2>${[['f',t('المتابعون','Followers')],['l',t('الإعجابات','Likes')],['v',t('المشاهدات','Views')]].map(a=>`<label>${a[1]}<input id="${a[0]}" type="number" min="0" inputmode="numeric" required></label>`).join('')}<button>${t('حفظ','Save')}</button></form>`}
+function tagView(){return `<div class="card"><label>${t('المجال','Category')}<select id="cat">${Object.keys(tags).map(k=>`<option value="${k}" ${k===cat?'selected':''}>${t(...tags[k].n)}</option>`).join('')}</select></label></div>`+
+['ar','en'].map(l=>`<div class="card"><h2>${l==='ar'?t('هاشتاقات عربية','Arabic hashtags'):t('هاشتاقات إنجليزية','English hashtags')}</h2><p dir="${l==='ar'?'rtl':'ltr'}">${tags[cat][l]}</p><div class="row"><button data-copy="${tags[cat][l]}">${t('نسخ','Copy')}</button><button class="alt" data-fav="${tags[cat][l]}">${t('حفظ في المفضلة','Add to favorites')}</button></div></div>`).join('')+
+`<div class="card"><h2>${t('المفضلة','Favorites')}</h2>${S.fav.length?S.fav.map((f,i)=>`<p dir="auto">${esc(f)}</p><div class="row"><button data-copy="${esc(f)}">${t('نسخ','Copy')}</button><button class="alt" data-del="${i}">${t('حذف','Remove')}</button></div>`).join(''):`<p class="mute">${t('لا توجد مفضلة بعد','No favorites yet')}</p>`}</div>`}
+function ideaView(){const x=topic||t('مجالك','your niche');return `<form class="card" id="gen"><label>${t('موضوعك','Your topic')}<input id="topic" value="${esc(topic)}" required></label><button>${t('اقترح أفكاراً','Suggest ideas')}</button><p class="mute">${t('قوالب جاهزة، وليست ذكاءً اصطناعياً بعد.','Ready-made templates, not AI yet.')}</p></form>`+
+ideas.map(i=>{const s=t(...i).replace('{x}',x);return `<div class="card"><p>${esc(s)}</p><button class="alt" data-copy="${esc(s)}">${t('نسخ','Copy')}</button></div>`}).join('')+
+`<div class="card"><h2>${t('هيكل النص','Script outline')}</h2><ul><li>${t('0–3 ثوان: سؤال أو نتيجة تشد الانتباه','0–3s: a question or result that hooks')}</li><li>${t('3–20 ثانية: ثلاث نقاط قصيرة','3–20s: three short points')}</li><li>${t('النهاية: اطلب رأياً في التعليقات','End: ask for opinions in comments')}</li></ul></div>`}
+function planView(){const days=t(['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'],['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']);
+return `<div class="card"><h2>${t('جدول تجريبي للأسبوع','Trial weekly schedule')}</h2><ul>${[0,2,4,6].map((d,i)=>`<li>${days[d]} — <bdi>${['19:00','13:00','21:00','16:00'][i]}</bdi></li>`).join('')}</ul><p class="mute">${t('هذه أوقات للتجربة وليست تحليلاً لحسابك. قارن مشاهدات كل وقت بعد أسبوعين. اضبط التذكير من منبه هاتفك.','These are times to test, not an analysis of your account. Compare views after two weeks. Set reminders in your phone’s clock.')}</p></div>
+<div class="card"><h2>${t('لزيادة متابعين حقيقيين','To gain real followers')}</h2><ul>${t(['ركز على مجال واحد','ابدأ الفيديو بأقوى لحظة','رد على التعليقات بفيديوهات','حول الفيديو الناجح إلى سلسلة','لا تشترِ متابعين'],['Stick to one niche','Open with your strongest moment','Answer comments with videos','Turn a hit into a series','Never buy followers']).map(x=>`<li>${x}</li>`).join('')}</ul></div>
+<div class="card"><button class="alt" id="wipe">${t('حذف بياناتي المحفوظة','Delete my saved data')}</button></div>`}
+function render(){document.documentElement.lang=S.lang;const a=document.getElementById('app');a.dir=t('rtl','ltr');
+a.innerHTML=`<header><h1>Booster Pro</h1><button class="alt" id="lang">${t('English','العربية')}</button></header><div class="mute" role="status">${msg}</div>`+({home,tags:tagView,ideas:ideaView,plan:planView}[tab])();
+const n=document.getElementById('nav');n.dir=a.dir;n.innerHTML=[['home',t('الإحصائيات','Stats')],['tags',t('الهاشتاقات','Hashtags')],['ideas',t('الأفكار','Ideas')],['plan',t('الخطة','Plan')]].map(x=>`<button data-tab="${x[0]}" ${tab===x[0]?'aria-current="page"':''}>${x[1]}</button>`).join('')}
+let armed=false;
+const $=i=>document.getElementById(i);
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.closest('form'))return;const d=b.dataset;
+if(d.copy!==undefined){const fail=()=>{msg='';b.textContent=t('انسخ النص يدوياً','Copy manually')};try{copyText(d.copy).then(()=>b.textContent=t('تم النسخ','Copied'),fail)}catch(x){fail()}return}
+if(b.id==='wipe'){if(!armed){armed=true;b.textContent=t('اضغط مرة أخرى للتأكيد','Tap again to confirm');return}S.log=[];S.fav=[];save();msg=t('تم الحذف','Deleted')}else msg='';
+armed=false;
+if(d.tab){tab=d.tab;scrollTo(0,0)}if(b.id==='lang'){S.lang=t('en','ar');save()}
+if(d.fav&&!S.fav.includes(d.fav)){S.fav.push(d.fav);save()}if(d.del!==undefined){S.fav.splice(+d.del,1);save()}render()});
+document.addEventListener('change',e=>{if(e.target.id==='cat'){cat=e.target.value;render()}});
+document.addEventListener('submit',e=>{e.preventDefault();const v=i=>document.getElementById(i).value;
+if(e.target.id==='gen')topic=v('topic').trim();
+if(e.target.id==='add'){const r={d:today(),f:+v('f'),l:+v('l'),v:+v('v')};S.log=S.log.filter(x=>x.d!==r.d).concat(r);msg=t('تم الحفظ','Saved');save();scrollTo(0,0)}render()});
+render();
+</script>
+</body></html>
